@@ -21,6 +21,8 @@ Try the dashboard with made-up emails after step 1:
 
 ## Setup (Windows)
 
+This is the short version. The [runbook](RUNBOOK.md) covers every input, daily use and troubleshooting.
+
 ### 1. Install
 
 Needs Python 3.10.7 or later. In this folder:
@@ -37,7 +39,8 @@ Google requires your own (free) client file for this:
 1. In the [Google Cloud console](https://console.cloud.google.com/), create a project and
    [enable the Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com).
 2. Open **Google Auth platform** and click **Get started**. Choose audience **External**.
-3. Under **Audience**, click **Publish app**. If it stays in "Testing", Google ends your sign-in every 7 days.
+3. Under **Audience**, add your address as a test user. While the app is in "Testing", Google ends your
+   sign-in every 7 days; **Publish app** removes that limit.
 4. Under **Clients**, create a client of type **Desktop app** and download its JSON file.
 5. Keep the file outside this repository, for example in `%LOCALAPPDATA%\gmail-triage-agent\credentials.json`
    (create the folder if needed).
@@ -48,7 +51,7 @@ Google requires your own (free) client file for this:
 ```
 
 Your password is only ever typed on Google's own page. `--credentials` can be left out if the file is in
-the place shown above. If the app is still in "Testing", first add your address under **Audience > Test users**.
+the place shown above.
 
 Google warns that the app is unverified, because it is your own private app. Check that it is the
 project you just made, then use **Advanced** to continue.
