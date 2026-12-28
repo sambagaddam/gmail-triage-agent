@@ -29,6 +29,7 @@ class Email:
     subject: str
     received_ms: int
     body: str
+    sender_check: str = "unknown"  # Gmail's own DMARC result: pass, fail or unknown
 
 
 class _TextExtractor(HTMLParser):
@@ -107,6 +108,16 @@ def extract_body(payload: dict) -> str:
     return text
 
 
+def sender_check(headers: list[dict]) -> str:
+    """Read Gmail's verdict. Only the first header counts: a sender can forge later ones."""
+    for header in headers:
+        if header["name"].lower() == "authentication-results":
+            value = header["value"].strip().lower()
+            match = re.search(r"\bdmarc=(pass|fail)\b", value)
+            return match.group(1) if match and value.startswith("mx.google.com") else "unknown"
+    return "unknown"
+
+
 def parse_message(message: dict) -> Email:
     payload = message.get("payload", {})
     headers = {h["name"].lower(): h["value"] for h in payload.get("headers", [])}
@@ -118,6 +129,7 @@ def parse_message(message: dict) -> Email:
         subject=headers.get("subject") or "(no subject)",
         received_ms=int(message.get("internalDate", 0)),
         body=extract_body(payload) or message.get("snippet", ""),
+        sender_check=sender_check(payload.get("headers", [])),
     )
 
 

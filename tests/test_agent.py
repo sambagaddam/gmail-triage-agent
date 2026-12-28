@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from gmail_triage.agent import Agent
 from gmail_triage.config import Config
 from gmail_triage.errors import SetupError
-from gmail_triage.gmail import MAX_BODY_CHARS, Email, extract_body, parse_message, thread_outcome
+from gmail_triage.gmail import MAX_BODY_CHARS, Email, extract_body, parse_message, sender_check, thread_outcome
 from gmail_triage.server import DashboardServer
 from gmail_triage.store import Store
 from gmail_triage.triage import TriageFailed, Triager, Verdict
@@ -96,6 +96,15 @@ class ParsingTests(unittest.TestCase):
     def test_long_body_is_cut_and_says_so(self):
         body = extract_body({"mimeType": "text/plain", "body": {"data": b64("x" * (MAX_BODY_CHARS + 5))}})
         self.assertIn("cut off", body)
+
+    def test_sender_check_trusts_only_gmails_own_header(self):
+        def header(value):
+            return {"name": "Authentication-Results", "value": value}
+        real = header("mx.google.com; dkim=pass; dmarc=fail (p=NONE) header.from=x.com")
+        forged = header("mx.google.com; dmarc=pass")
+        self.assertEqual(sender_check([real, forged]), "fail")
+        self.assertEqual(sender_check([header("evil.example; dmarc=pass")]), "unknown")
+        self.assertEqual(sender_check([]), "unknown")
 
     def test_missing_headers(self):
         parsed = parse_message({"id": "1", "threadId": "2", "snippet": "hi", "payload": {}})
