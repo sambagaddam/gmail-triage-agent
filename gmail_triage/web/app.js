@@ -24,6 +24,14 @@ function time(seconds) {
   return new Date(seconds * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
+function dayAndTime(seconds) {
+  const date = new Date(seconds * 1000);
+  const away = Math.round((new Date(date).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000);
+  const day = { "-1": "yesterday ", 0: "today ", 1: "tomorrow " }[away]
+    ?? `${date.toLocaleDateString([], { month: "short", day: "numeric" })} `;
+  return day + time(seconds);
+}
+
 function received(ms) {
   const date = new Date(ms);
   return date.toDateString() === new Date().toDateString()
@@ -85,8 +93,8 @@ function renderStatus() {
     if (state.account) parts.push(state.account);
     if (state.scanning) parts.push("Checking now…");
     else {
-      parts.push(state.last_scan ? `Last checked ${time(state.last_scan)}` : "Not checked yet");
-      if (state.next_scan) parts.push(`next at ${time(state.next_scan)}`);
+      parts.push(state.last_scan ? `Last checked ${dayAndTime(state.last_scan)}` : "Not checked yet");
+      if (state.next_scan) parts.push(`next check ${dayAndTime(state.next_scan)}`);
     }
     if (state.waiting) parts.push(`${state.waiting} more waiting for the next check`);
   }

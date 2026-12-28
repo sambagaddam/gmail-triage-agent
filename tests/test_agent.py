@@ -5,6 +5,7 @@ import tempfile
 import threading
 import time
 import unittest
+from datetime import datetime, time as clock
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -190,6 +191,37 @@ class ScanTests(TempCase):
         mail.body = "SECRET-BODY-TEXT"
         self.agent(FakeGmail([mail])).scan()
         self.assertNotIn(b"SECRET-BODY-TEXT", self.config.db_file.read_bytes())
+
+
+class ScheduleTests(TempCase):
+    def setUp(self):
+        super().setUp()
+        self.config.daily_at = clock(8, 0)
+        self.schedule = self.agent(FakeGmail([]))
+
+    def checked(self, *when):
+        self.store.set_meta("last_scan", str(datetime(*when).timestamp()))
+
+    def test_runs_once_after_eight(self):
+        self.checked(2026, 12, 28, 17, 0)
+        self.assertFalse(self.schedule.is_due(datetime(2026, 12, 28, 23, 0)))
+        self.assertFalse(self.schedule.is_due(datetime(2026, 12, 29, 7, 59)))
+        self.assertTrue(self.schedule.is_due(datetime(2026, 12, 29, 8, 0)))
+        self.checked(2026, 12, 29, 8, 1)
+        self.assertFalse(self.schedule.is_due(datetime(2026, 12, 29, 8, 2)))
+
+    def test_missed_morning_is_caught_up(self):
+        self.checked(2026, 12, 28, 8, 1)
+        self.assertTrue(self.schedule.is_due(datetime(2026, 12, 29, 13, 0)))
+        self.assertTrue(self.schedule.is_due(datetime(2026, 12, 31, 6, 0)))
+
+    def test_first_run_is_due_at_once(self):
+        self.assertTrue(self.schedule.is_due(datetime(2026, 12, 28, 6, 0)))
+
+    def test_failed_check_stays_due(self):
+        self.config.account = "someone@example.com"
+        self.assertFalse(self.schedule.scan())
+        self.assertTrue(self.schedule.is_due(datetime.now()))
 
 
 class TriagerTests(unittest.TestCase):

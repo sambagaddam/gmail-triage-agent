@@ -3,6 +3,7 @@ import logging
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
 
 from .config import Config
 from .errors import SetupError
@@ -11,6 +12,7 @@ from .store import Store
 from .triage import TriageFailed, Triager
 
 log = logging.getLogger("gmail_triage")
+RETRY_SECONDS = 15 * 60  # after a check that failed, for example with no internet
 
 
 class Agent:
@@ -32,14 +34,31 @@ class Agent:
     def request_scan(self) -> None:
         self._wake.set()
 
+    def last_due(self, now: datetime) -> datetime:
+        """The most recent daily check time that has already passed."""
+        at = self.config.daily_at
+        today = now.replace(hour=at.hour, minute=at.minute, second=0, microsecond=0)
+        return today if today <= now else today - timedelta(days=1)
+
+    def is_due(self, now: datetime) -> bool:
+        """True until a check has succeeded since the last daily time, so a missed one is caught up."""
+        last_scan = float(self.store.get_meta("last_scan") or 0)
+        return last_scan < self.last_due(now).timestamp()
+
     def run_forever(self) -> None:
-        # Checks the clock in short steps so a scan missed during sleep runs soon after waking.
+        # Looks at the clock in short steps, so a check missed during sleep runs soon after waking.
+        retry_at = 0.0
         while True:
-            self.scan()
-            self.next_scan = time.time() + self.config.interval_minutes * 60
-            while time.time() < self.next_scan and not self._wake.wait(timeout=10):
-                pass
-            self._wake.clear()
+            if self._wake.is_set() or (self.is_due(datetime.now()) and time.time() >= retry_at):
+                self._wake.clear()
+                self.scan()
+                retry_at = time.time() + RETRY_SECONDS
+            now = datetime.now()
+            if self.is_due(now):
+                self.next_scan = retry_at
+            else:
+                self.next_scan = (self.last_due(now) + timedelta(days=1)).timestamp()
+            self._wake.wait(timeout=10)
 
     def scan(self) -> bool:
         """Run one scan. Problems are recorded for the dashboard, not raised."""

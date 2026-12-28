@@ -1,6 +1,6 @@
 # Gmail triage agent
 
-Checks your Gmail inbox every 30 minutes and shows a private dashboard on your own computer.
+Checks your Gmail inbox every morning at 8:00 and shows a private dashboard on your own computer.
 Each email gets an importance (high, medium, low), a category, a one-line note and a suggested action:
 
 | Action | Meaning |
@@ -73,7 +73,7 @@ The dashboard opens at http://127.0.0.1:8765. To start it in the background when
 powershell -ExecutionPolicy Bypass -File scripts\install_startup.ps1 -Account you@gmail.com
 ```
 
-`scripts\uninstall_startup.ps1` undoes that. Checks only happen while the computer is awake; a missed
+`scripts\uninstall_startup.ps1` undoes that. The daily check needs the computer to be awake; a missed
 one runs soon after it wakes.
 
 ## Settings
@@ -82,9 +82,9 @@ Set these as environment variables. All are optional.
 
 | Name | Default | Purpose |
 |---|---|---|
-| `TRIAGE_INTERVAL_MINUTES` | `30` | Time between checks |
+| `TRIAGE_DAILY_AT` | `08:00` | Time of the daily check, 24-hour clock |
 | `TRIAGE_GMAIL_QUERY` | `in:inbox newer_than:3d` | Which mail to look at (Gmail search syntax) |
-| `TRIAGE_MAX_PER_SCAN` | `50` | Most emails sent to Claude in one check; the rest wait |
+| `TRIAGE_MAX_PER_SCAN` | `250` | Most emails sent to Claude in one check; the rest wait |
 | `TRIAGE_MODEL` | `claude-opus-5-6` | Claude model. `claude-haiku-5-5` costs much less and may judge less well |
 | `TRIAGE_KEEP_DAYS` | `14` | How long results are kept |
 | `TRIAGE_PORT` | `8765` | Dashboard port |
