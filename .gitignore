@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+
+# Never commit sign-in files or mail. They normally live outside this folder.
+credentials*.json
+client_secret*.json
+token*.json
+*.db
+*.db-*
+*.log
+

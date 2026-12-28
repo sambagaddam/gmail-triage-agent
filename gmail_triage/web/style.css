@@ -1,0 +1,52 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f6f7f9, #14171c);
+  --card: light-dark(#ffffff, #1d2128);
+  --line: light-dark(#dfe3e8, #323843);
+  --text: light-dark(#1b2027, #e8ebef);
+  --muted: light-dark(#5a6472, #a2abb8);
+  --accent: light-dark(#1f5fbf, #8ab6f7);
+  --reply: light-dark(#1f5fbf, #8ab6f7);
+  --review: light-dark(#8a5200, #f0b761);
+  --keep: light-dark(#23693f, #82cf9d);
+  --delete: light-dark(#a5302c, #f49a94);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0 auto; max-width: 960px; padding: 24px 16px 64px;
+  background: var(--bg); color: var(--text);
+  font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+}
+header { display: flex; justify-content: space-between; align-items: start; gap: 16px; }
+h1 { font-size: 24px; margin: 0; }
+#status { margin: 2px 0 0; color: var(--muted); }
+h2 { font-size: 16px; margin: 28px 0 8px; }
+h2 span { color: var(--muted); font-weight: 400; }
+button {
+  font: inherit; color: var(--text); background: var(--card);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button:disabled { opacity: .6; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.banner { border: 1px solid var(--delete); border-radius: 6px; padding: 10px 14px; background: var(--card); }
+nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+nav button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+ul { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+li { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 4px 14px; padding: 14px 16px; }
+li + li { border-top: 1px solid var(--line); }
+.action { font-weight: 600; }
+.reply { color: var(--reply); }
+.review { color: var(--review); }
+.keep { color: var(--keep); }
+.delete { color: var(--delete); }
+.subject { font-weight: 600; overflow-wrap: anywhere; }
+.meta { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.note { margin: 4px 0 0; overflow-wrap: anywhere; }
+.warn { color: var(--delete); font-weight: 600; }
+.buttons { display: flex; gap: 12px; align-items: start; white-space: nowrap; }
+a { color: var(--accent); padding: 6px 0; }
+.empty { color: var(--muted); padding: 32px 0; }
+@media (max-width: 640px) {
+  li { grid-template-columns: minmax(0, 1fr); }
+}
