@@ -1,7 +1,9 @@
 """Read-only Gmail access. The agent never asks for permission to send or delete."""
 import base64
 import binascii
+import logging
 import re
+import time
 from dataclasses import dataclass
 from html.parser import HTMLParser
 
@@ -17,6 +19,9 @@ from .errors import SetupError
 
 SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
 MAX_BODY_CHARS = 6000
+RATE_LIMIT_SECONDS = 30
+RATE_LIMIT_WAITS = 6
+log = logging.getLogger("gmail_triage")
 LOGIN_HINT = "Run: python -m gmail_triage login --account YOUR_GMAIL_ADDRESS"
 
 
@@ -156,6 +161,22 @@ def same_account(first: str, second: str) -> bool:
     return normal(first) == normal(second)
 
 
+def _run(request):
+    """Gmail limits requests per minute. When that is reached, wait for the next minute and go on."""
+    for _ in range(RATE_LIMIT_WAITS):
+        try:
+            return request.execute(num_retries=2)
+        except HttpError as error:
+            limited = error.resp.status == 429 or (
+                error.resp.status == 403 and b"rateLimitExceeded" in error.content
+            )
+            if not limited:
+                raise
+            log.info("Gmail's per-minute limit reached; waiting")
+            time.sleep(RATE_LIMIT_SECONDS)
+    return request.execute(num_retries=2)
+
+
 def _users_api(creds: Credentials):
     return build("gmail", "v1", credentials=creds, cache_discovery=False).users()
 
@@ -192,24 +213,22 @@ class GmailClient:
         self._users = _users_api(creds)
 
     def address(self) -> str:
-        return self._users.getProfile(userId="me").execute(num_retries=3)["emailAddress"]
+        return _run(self._users.getProfile(userId="me"))["emailAddress"]
 
     def list_ids(self, query: str) -> list[str]:
         """Every matching message id, newest first."""
         ids: list[str] = []
         request = self._users.messages().list(userId="me", q=query, maxResults=500)
         while request is not None:
-            response = request.execute(num_retries=3)
+            response = _run(request)
             ids += [m["id"] for m in response.get("messages", [])]
             request = self._users.messages().list_next(request, response)
         return ids
 
     def get(self, message_id: str) -> Email | None:
         try:
-            message = (
-                self._users.messages()
-                .get(userId="me", id=message_id, format="full")
-                .execute(num_retries=3)
+            message = _run(
+                self._users.messages().get(userId="me", id=message_id, format="full")
             )
         except HttpError as error:
             if error.resp.status == 404:  # deleted since it was listed
@@ -219,10 +238,8 @@ class GmailClient:
 
     def thread_messages(self, thread_id: str) -> list[dict]:
         try:
-            thread = (
-                self._users.threads()
-                .get(userId="me", id=thread_id, format="minimal")
-                .execute(num_retries=3)
+            thread = _run(
+                self._users.threads().get(userId="me", id=thread_id, format="minimal")
             )
         except HttpError as error:
             if error.resp.status == 404:

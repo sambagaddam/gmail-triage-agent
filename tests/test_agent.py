@@ -8,7 +8,11 @@ import unittest
 from datetime import datetime, time as clock
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
+from googleapiclient.errors import HttpError
+
+from gmail_triage import gmail as gmail_module
 from gmail_triage.agent import Agent
 from gmail_triage.config import Config
 from gmail_triage.errors import SetupError
@@ -159,6 +163,14 @@ class ScanTests(TempCase):
         self.assertFalse(agent.scan())
         self.assertEqual(agent.error, "connect Claude")
 
+    def test_problem_part_way_keeps_earlier_ratings(self):
+        self.config.max_per_scan = 100
+        gmail = FakeGmail([email(str(n)) for n in range(40)])
+        fetch = gmail.get
+        gmail.get = lambda i: fetch(i) if int(i) < 30 else 1 / 0
+        self.assertFalse(self.agent(gmail).scan())
+        self.assertEqual(len(self.store.items()), 25)
+
     def test_answered_email_leaves_the_dashboard(self):
         gmail = FakeGmail([email("1")])
         agent = self.agent(gmail)
@@ -191,6 +203,22 @@ class ScanTests(TempCase):
         mail.body = "SECRET-BODY-TEXT"
         self.agent(FakeGmail([mail])).scan()
         self.assertNotIn(b"SECRET-BODY-TEXT", self.config.db_file.read_bytes())
+
+
+class RateLimitTests(unittest.TestCase):
+    def request(self, status, reason, failures):
+        error = HttpError(SimpleNamespace(status=status, reason="x"), reason)
+        return SimpleNamespace(execute=mock.Mock(side_effect=[error] * failures + ["ok"]))
+
+    def test_waits_and_continues(self):
+        with mock.patch.object(gmail_module.time, "sleep") as sleep:
+            result = gmail_module._run(self.request(403, b'{"reason": "rateLimitExceeded"}', 2))
+        self.assertEqual((result, sleep.call_count), ("ok", 2))
+
+    def test_other_errors_are_not_retried(self):
+        with mock.patch.object(gmail_module.time, "sleep") as sleep, self.assertRaises(HttpError):
+            gmail_module._run(self.request(403, b'{"reason": "insufficientPermissions"}', 1))
+        sleep.assert_not_called()
 
 
 class ScheduleTests(TempCase):

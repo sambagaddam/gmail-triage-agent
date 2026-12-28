@@ -12,6 +12,7 @@ from .store import Store
 from .triage import TriageFailed, Triager
 
 log = logging.getLogger("gmail_triage")
+GROUP_SIZE = 25
 RETRY_SECONDS = 15 * 60  # after a check that failed, for example with no internet
 
 
@@ -98,8 +99,14 @@ class Agent:
         known = self.store.known_ids()
         new_ids = [i for i in listed if i not in known]
         batch = new_ids[: self.config.max_per_scan]
-        emails = [e for e in map(gmail.get, batch) if e is not None]
-        failures = self._judge_all(emails, account) if emails else 0
+        done = failures = 0
+        # In small groups, so a problem part-way keeps everything rated before it.
+        for start in range(0, len(batch), GROUP_SIZE):
+            group = batch[start : start + GROUP_SIZE]
+            emails = [e for e in map(gmail.get, group) if e is not None]
+            if emails:
+                failures += self._judge_all(emails, account)
+            done += len(emails)
 
         self.waiting = len(new_ids) - len(batch) + failures
         self.error = (
@@ -107,7 +114,7 @@ class Agent:
             if failures else None
         )
         self.store.set_meta("last_scan", str(time.time()))
-        log.info("Scan done: %d new, %d failed, %d waiting", len(emails), failures, self.waiting)
+        log.info("Scan done: %d new, %d failed, %d waiting", done, failures, self.waiting)
 
     def _close_handled(self, gmail) -> None:
         """Drop items the user already answered, archived or deleted in Gmail."""
