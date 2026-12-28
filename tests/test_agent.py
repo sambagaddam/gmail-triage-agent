@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from gmail_triage.agent import Agent
 from gmail_triage.config import Config
 from gmail_triage.errors import SetupError
-from gmail_triage.gmail import MAX_BODY_CHARS, Email, extract_body, parse_message, sender_check, thread_outcome
+from gmail_triage.gmail import MAX_BODY_CHARS, Email, extract_body, parse_message, same_account, sender_check, thread_outcome
 from gmail_triage.server import DashboardServer
 from gmail_triage.store import Store
 from gmail_triage.triage import TriageFailed, Triager, Verdict
@@ -68,7 +68,7 @@ class TempCase(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(folder.cleanup)
-        self.config = Config(data_dir=Path(folder.name), max_per_scan=3)
+        self.config = Config(account="me@example.com", data_dir=Path(folder.name), max_per_scan=3)
         self.store = Store(self.config.db_file)
 
     def agent(self, gmail, triager=None):
@@ -172,6 +172,18 @@ class ScanTests(TempCase):
         agent = self.agent(FakeGmail([email("1")], account="other@example.com"))
         self.assertFalse(agent.scan())
         self.assertEqual(self.store.items(), [])
+
+    def test_sign_in_must_match_the_command_line(self):
+        self.config.account = "someone@example.com"
+        triager = FakeTriager()
+        agent = self.agent(FakeGmail([email("1")]), triager)
+        self.assertFalse(agent.scan())
+        self.assertIn("someone@example.com", agent.error)
+        self.assertEqual(triager.calls, [])
+
+    def test_gmail_dots_and_capitals_do_not_matter(self):
+        self.assertTrue(same_account("Y.ou@gmail.com", "you@gmail.com"))
+        self.assertFalse(same_account("y.ou@example.com", "you@example.com"))
 
     def test_body_is_never_stored(self):
         mail = email("1")

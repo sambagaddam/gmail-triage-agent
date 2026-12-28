@@ -25,6 +25,9 @@ def _int(name: str, default: int, minimum: int = 1) -> int:
 
 @dataclass
 class Config:
+    # Given on the command line, never stored in the code or the repo.
+    account: str = ""
+    credentials: Path | None = None
     # Credentials, token, database and log. Outside the repo on purpose.
     data_dir: Path = field(
         default_factory=lambda: Path(os.environ.get("TRIAGE_DATA_DIR") or _default_data_dir())
@@ -41,7 +44,7 @@ class Config:
 
     @property
     def credentials_file(self) -> Path:
-        return self.data_dir / "credentials.json"
+        return self.credentials or self.data_dir / "credentials.json"
 
     @property
     def token_file(self) -> Path:

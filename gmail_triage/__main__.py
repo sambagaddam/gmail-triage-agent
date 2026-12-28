@@ -1,6 +1,7 @@
 """Command line: login, scan, serve, demo."""
 import argparse
 import logging
+import re
 import sys
 import tempfile
 import threading
@@ -47,15 +48,32 @@ def _serve(agent: Agent, port: int, open_browser: bool, is_demo: bool = False) -
     return 0
 
 
+def _address(value: str) -> str:
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
+        raise argparse.ArgumentTypeError(f"not an email address: {value!r}")
+    return value
+
+
+def _add_account(command: argparse.ArgumentParser) -> None:
+    command.add_argument("--account", required=True, type=_address, metavar="ADDRESS",
+                         help="the Gmail address to watch")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="python -m gmail_triage")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("login", help="connect Gmail (opens the browser)")
-    commands.add_parser("scan", help="check the inbox once and exit")
+    login = commands.add_parser("login", help="connect Gmail (opens the browser)")
+    login.add_argument("--credentials", type=Path, metavar="FILE",
+                       help="Google client file (default: credentials.json in the data folder)")
+    scan = commands.add_parser("scan", help="check the inbox once and exit")
+    for command in (login, scan):
+        _add_account(command)
     for name, text in (("serve", "run the dashboard and check on a schedule"),
                        ("demo", "show the dashboard with made-up emails")):
         command = commands.add_parser(name, help=text)
         command.add_argument("--no-browser", action="store_true")
+        if name == "serve":
+            _add_account(command)
     args = parser.parse_args()
 
     config = Config()
@@ -67,8 +85,10 @@ def main() -> int:
             logging.basicConfig(level=logging.INFO, format="%(message)s")
             return _serve(Agent(config, store), config.port + 1, not args.no_browser, is_demo=True)
 
+    config.account = args.account
     _set_up_logging(config)
     if args.command == "login":
+        config.credentials = args.credentials
         try:
             print(f"Connected {gmail.login(config)}")
         except SetupError as error:

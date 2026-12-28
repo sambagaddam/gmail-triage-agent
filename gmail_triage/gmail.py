@@ -17,7 +17,7 @@ from .errors import SetupError
 
 SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
 MAX_BODY_CHARS = 6000
-LOGIN_HINT = "Run: python -m gmail_triage login"
+LOGIN_HINT = "Run: python -m gmail_triage login --account YOUR_GMAIL_ADDRESS"
 
 
 @dataclass
@@ -148,16 +148,31 @@ def thread_outcome(messages: list[dict], message_id: str, received_ms: int) -> s
     return None
 
 
+def same_account(first: str, second: str) -> bool:
+    """Gmail ignores capitals and dots, so you@ and Y.o.u@ are one account."""
+    def normal(address: str) -> str:
+        name, _, domain = address.strip().lower().partition("@")
+        return f"{name.replace('.', '')}@{domain}" if domain == "gmail.com" else f"{name}@{domain}"
+    return normal(first) == normal(second)
+
+
+def _users_api(creds: Credentials):
+    return build("gmail", "v1", credentials=creds, cache_discovery=False).users()
+
+
 def login(config: Config) -> str:
     """Interactive browser sign-in. Returns the address that was connected."""
     if not config.credentials_file.exists():
         raise SetupError(
-            f"Google client file not found. Save it as {config.credentials_file} (see README, step 2)."
+            f"Google client file not found: {config.credentials_file}. Give its location with --credentials (see README, step 2)."
         )
     flow = InstalledAppFlow.from_client_secrets_file(str(config.credentials_file), SCOPES)
-    creds = flow.run_local_server(port=0)
+    creds = flow.run_local_server(port=0, login_hint=config.account)
+    address = _users_api(creds).getProfile(userId="me").execute(num_retries=3)["emailAddress"]
+    if not same_account(address, config.account):
+        raise SetupError(f"You signed in as {address}, not {config.account}. Nothing was saved; try again.")
     config.token_file.write_text(creds.to_json(), encoding="utf-8")
-    return GmailClient(config).address()
+    return address
 
 
 class GmailClient:
@@ -174,7 +189,7 @@ class GmailClient:
             except RefreshError:
                 raise SetupError(f"The Gmail sign-in has expired. {LOGIN_HINT}")
             config.token_file.write_text(creds.to_json(), encoding="utf-8")
-        self._users = build("gmail", "v1", credentials=creds, cache_discovery=False).users()
+        self._users = _users_api(creds)
 
     def address(self) -> str:
         return self._users.getProfile(userId="me").execute(num_retries=3)["emailAddress"]

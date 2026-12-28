@@ -39,12 +39,16 @@ Google requires your own (free) client file for this:
 2. Open **Google Auth platform** and click **Get started**. Choose audience **External**.
 3. Under **Audience**, click **Publish app**. If it stays in "Testing", Google ends your sign-in every 7 days.
 4. Under **Clients**, create a client of type **Desktop app** and download its JSON file.
-5. Save the file as `%LOCALAPPDATA%\gmail-triage-agent\credentials.json` (create the folder if needed).
+5. Keep the file outside this repository, for example in `%LOCALAPPDATA%\gmail-triage-agent\credentials.json`
+   (create the folder if needed).
 6. Sign in:
 
 ```powershell
-.venv\Scripts\python -m gmail_triage login
+.venv\Scripts\python -m gmail_triage login --account you@gmail.com --credentials "$env:LOCALAPPDATA\gmail-triage-agent\credentials.json"
 ```
+
+Your password is only ever typed on Google's own page. `--credentials` can be left out if the file is in
+the place shown above. If the app is still in "Testing", first add your address under **Audience > Test users**.
 
 Google warns that the app is unverified, because it is your own private app. Check that it is the
 project you just made, then use **Advanced** to continue.
@@ -60,13 +64,13 @@ Use one of these. Both bill a [Claude Console](https://platform.claude.com/) acc
 ### 4. Run
 
 ```powershell
-.venv\Scripts\python -m gmail_triage serve
+.venv\Scripts\python -m gmail_triage serve --account you@gmail.com
 ```
 
 The dashboard opens at http://127.0.0.1:8765. To start it in the background whenever you sign in to Windows:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\install_startup.ps1
+powershell -ExecutionPolicy Bypass -File scripts\install_startup.ps1 -Account you@gmail.com
 ```
 
 `scripts\uninstall_startup.ps1` undoes that. Checks only happen while the computer is awake; a missed
@@ -88,6 +92,7 @@ Set these as environment variables. All are optional.
 
 ## Privacy
 
+- No account details are in this repository. The Gmail address is given on the command line each time.
 - The sender, recipients, subject and up to 6,000 characters of text of each new email are sent to the
   Claude API. Attachments are not. Claude Opus 5.6 requires 30-day data retention.
 - Senders, subjects and notes are stored in the data folder above, outside this repository. Email text is not stored.

@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from .config import Config
 from .errors import SetupError
-from .gmail import GmailClient, thread_outcome
+from .gmail import LOGIN_HINT, GmailClient, same_account, thread_outcome
 from .store import Store
 from .triage import TriageFailed, Triager
 
@@ -59,6 +59,11 @@ class Agent:
     def _scan(self) -> None:
         gmail = self._gmail_factory()
         account = gmail.address()
+        if not same_account(account, self.config.account):
+            raise SetupError(
+                f"The saved sign-in is for {account}, but the agent was started for "
+                f"{self.config.account}. {LOGIN_HINT}"
+            )
         previous = self.store.get_meta("account")
         if previous and previous != account:
             raise SetupError(
